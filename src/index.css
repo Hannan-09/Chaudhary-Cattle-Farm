@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-brand: #0099db;
+  --color-brand-deep: #0077b6;
+  --color-brand-dark: #005f93;
+  --color-brand-light: #e0f4fd;
+  --color-accent: #ffe119;
+  --color-accent-warm: #facc15;
+  --color-surface: #f3f8fc;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background-color: #f3f8fc;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Crisp aligned numerals for currency & liters */
+  table td,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Brand theme blue table header matching sidebar */
+  table thead {
+    background: linear-gradient(90deg, #0099db 0%, #0077b6 100%);
+    color: #ffffff;
+    border-bottom: 1px solid #006da6;
+  }
+}
+
+.brand-gradient {
+  background: linear-gradient(165deg, #00a2e8 0%, #0088c8 50%, #005f93 100%);
+}
+
+.brand-btn-gradient {
+  background: linear-gradient(135deg, #009ee2 0%, #007ab8 100%);
+}
+
+.brand-btn-gradient:hover {
+  background: linear-gradient(135deg, #0092d1 0%, #006da6 100%);
+}
+
+.card-elevated {
+  background: #ffffff;
+  border: 1px solid #dcebf5;
+  box-shadow: 0 1px 2px rgba(0, 95, 147, 0.04), 0 6px 20px -10px rgba(0, 119, 182, 0.09);
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b6d4e6;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #84b4d2;
+}
