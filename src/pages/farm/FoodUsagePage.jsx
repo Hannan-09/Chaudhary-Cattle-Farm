@@ -31,6 +31,7 @@ export function FoodUsagePage() {
   const [date, setDate] = useState(getTodayISO())
   const [saving, setSaving] = useState(false)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
 
   // Edit & Delete state
   const [editTarget, setEditTarget] = useState(null)
@@ -47,7 +48,11 @@ export function FoodUsagePage() {
   const { data: foods = [] } = useQuery({
     queryKey: ['foods'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('foods').select('*').order('name')
+      const { data, error } = await supabase
+        .from('foods')
+        .select('*')
+        .eq('is_active', true)
+        .order('name')
       if (error) throw error
       return data
     },
@@ -55,11 +60,11 @@ export function FoodUsagePage() {
 
   const selectedFood = foods.find((f) => String(f.id) === foodId)
 
-  const { data: listResult, isLoading } = useQuery({
-    queryKey: ['food_usages', month.start, month.end, page],
+  const { data: listResult, isLoading, isFetching, error } = useQuery({
+    queryKey: ['food_usages', month.start, month.end, page, pageSize],
     queryFn: async () => {
-      const from = (page - 1) * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
+      const from = (page - 1) * pageSize
+      const to = from + pageSize - 1
       const { data, count, error } = await supabase
         .from('food_usages')
         .select('*, foods(name, unit)', { count: 'exact' })
@@ -360,11 +365,17 @@ export function FoodUsagePage() {
         columns={columns}
         data={rows}
         loading={isLoading}
+        fetching={isFetching}
+        error={error}
         emptyMessage="No food usage recorded this month."
         page={page}
         totalCount={totalCount}
-        pageSize={PAGE_SIZE}
+        pageSize={pageSize}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPageSize(next)
+          setPage(1)
+        }}
       />
 
       {/* Edit Usage Modal */}

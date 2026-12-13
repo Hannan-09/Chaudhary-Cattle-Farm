@@ -1,16 +1,25 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Download, FileText } from 'lucide-react'
+import { toast } from 'sonner'
 import { supabase } from '../../lib/supabase'
 import {
+  downloadCSV,
   formatCurrency,
   formatDate,
   formatNumber,
   getCurrentMonthRange,
   round2,
 } from '../../lib/utils'
+import { exportBrandedPDF, pdfCurrency } from '../../lib/pdf'
 import { PAGE_SIZE } from '../../lib/constants'
 import { Badge, Card, PageHeader, StatCard } from '../../components/ui'
-import { DataTable, InputField, SelectField } from '../../components/common'
+import {
+  CommonButton,
+  DataTable,
+  InputField,
+  SelectField,
+} from '../../components/common'
 
 export function UsageReportPage() {
   const month = useMemo(() => getCurrentMonthRange(), [])
@@ -19,21 +28,28 @@ export function UsageReportPage() {
   const [foodId, setFoodId] = useState('')
   const [shift, setShift] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
+  const [exportingCSV, setExportingCSV] = useState(false)
+  const [exportingPDF, setExportingPDF] = useState(false)
 
   const { data: foods = [] } = useQuery({
     queryKey: ['foods'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('foods').select('*').order('name')
+      const { data, error } = await supabase
+        .from('foods')
+        .select('*')
+        .eq('is_active', true)
+        .order('name')
       if (error) throw error
       return data
     },
   })
 
-  const { data: result, isLoading } = useQuery({
-    queryKey: ['usage_report', fromDate, toDate, foodId, shift, page],
+  const { data: result, isLoading, isFetching, error } = useQuery({
+    queryKey: ['usage_report', fromDate, toDate, foodId, shift, page, pageSize],
     queryFn: async () => {
-      const from = (page - 1) * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
+      const from = (page - 1) * pageSize
+      const to = from + pageSize - 1
       let query = supabase
         .from('food_usages')
         .select('*, foods(name, unit)', { count: 'exact' })
@@ -55,9 +71,11 @@ export function UsageReportPage() {
     queryFn: async () => {
       let query = supabase
         .from('food_usages')
-        .select('qty, amount, foods(name, unit)')
+        .select('created_date, shift, qty, rate, amount, foods(name, unit)')
         .gte('created_date', fromDate)
         .lte('created_date', toDate)
+        .order('created_date', { ascending: false })
+        .order('id', { ascending: false })
       if (foodId) query = query.eq('food_id', Number(foodId))
       if (shift) query = query.eq('shift', shift)
       const { data, error } = await query
@@ -83,6 +101,97 @@ export function UsageReportPage() {
     () => round2(perFoodCost.reduce((acc, r) => acc + r.cost, 0)),
     [perFoodCost]
   )
+
+  const handleExportCSV = () => {
+    setExportingCSV(true)
+    try {
+      if (summaryRows.length === 0) {
+        toast.error('No records to export for the selected filters.')
+        return
+      }
+      const csvRows = [
+        ['', ''],
+        ['Report', 'Food Usage Report'],
+        ['From Date', fromDate],
+        ['To Date', toDate],
+        ['Total Records', summaryRows.length],
+        ['Grand Total Cost', grandTotal],
+        ['', ''],
+        ['Summary by Food', 'Unit', 'Total Qty', 'Total Cost'],
+        ...perFoodCost.map((item) => [item.name, item.unit, round2(item.qty), round2(item.cost)]),
+        ['', ''],
+        ['Date', 'Food', 'Unit', 'Shift', 'Qty', 'Rate', 'Cost'],
+        ...summaryRows.map((r) => [
+          r.created_date,
+          r.foods?.name ?? 'Unknown',
+          r.foods?.unit ?? '',
+          r.shift,
+          r.qty,
+          r.rate,
+          r.amount,
+        ]),
+      ]
+      const fromLbl = formatDate(fromDate).replace(/\//g, '-')
+      const toLbl = formatDate(toDate).replace(/\//g, '-')
+      downloadCSV(`Chaudhary-Cattle-Farm Usage-Report FROM ${fromLbl} TO ${toLbl}.csv`, csvRows)
+      toast.success(`Exported ${summaryRows.length} rows to CSV!`)
+    } finally {
+      setExportingCSV(false)
+    }
+  }
+
+  const handleExportPDF = () => {
+    setExportingPDF(true)
+    try {
+      if (summaryRows.length === 0) {
+        toast.error('No records to export for the selected filters.')
+        return
+      }
+      const selectedFoodName = foodId
+        ? foods.find((f) => String(f.id) === foodId)?.name ?? 'Selected Food'
+        : 'All Foods'
+      const fromLbl = formatDate(fromDate).replace(/\//g, '-')
+      const toLbl = formatDate(toDate).replace(/\//g, '-')
+      exportBrandedPDF({
+        filename: `Chaudhary-Cattle-Farm Usage-Report FROM ${fromLbl} TO ${toLbl}.pdf`,
+        title: 'Food Usage Report',
+        subtitle: `${formatDate(fromDate)} to ${formatDate(toDate)}  |  ${selectedFoodName}  |  ${shift || 'All Shifts'}`,
+        summaryItems: [
+          { label: 'Total Entries', value: String(summaryRows.length) },
+          { label: 'Foods Used', value: String(perFoodCost.length) },
+          { label: 'Grand Total Cost', value: pdfCurrency(grandTotal) },
+        ],
+        tables: [
+          {
+            heading: 'Cost Summary by Food',
+            columns: ['Food Item', 'Total Qty', 'Total Cost'],
+            rows: perFoodCost.map((item) => [
+              item.name,
+              `${formatNumber(item.qty)} ${item.unit}`,
+              pdfCurrency(item.cost),
+            ]),
+            foot: ['GRAND TOTAL', '', pdfCurrency(grandTotal)],
+          },
+          {
+            heading: `Usage Entries (${summaryRows.length})`,
+            columns: ['Date', 'Food', 'Shift', 'Qty', 'Rate', 'Cost'],
+            rows: summaryRows.map((r) => [
+              formatDate(r.created_date),
+              `${r.foods?.name ?? 'Unknown'} (${r.foods?.unit ?? ''})`,
+              r.shift,
+              formatNumber(r.qty),
+              pdfCurrency(r.rate),
+              pdfCurrency(r.amount),
+            ]),
+            foot: ['TOTAL', '', '', '', '', pdfCurrency(grandTotal)],
+          },
+        ],
+      })
+      toast.success(`Exported ${summaryRows.length} rows to PDF!`)
+    } finally {
+      setExportingPDF(false)
+    }
+  }
 
   const columns = [
     {
@@ -145,7 +254,30 @@ export function UsageReportPage() {
     <div className="space-y-5">
       <PageHeader
         title="Food Usage Report"
-        subtitle="FIFO feed consumption cost breakdown by food and shift"
+        subtitle="FIFO feed consumption cost breakdown • Export complete CSV or PDF report"
+        action={
+          <>
+            <CommonButton
+              variant="secondary"
+              icon={Download}
+              onClick={handleExportCSV}
+              loading={exportingCSV}
+              loadingText="Exporting..."
+              disabled={summaryRows.length === 0}
+            >
+              Export CSV ({summaryRows.length})
+            </CommonButton>
+            <CommonButton
+              icon={FileText}
+              onClick={handleExportPDF}
+              loading={exportingPDF}
+              loadingText="Generating..."
+              disabled={summaryRows.length === 0}
+            >
+              Export PDF ({summaryRows.length})
+            </CommonButton>
+          </>
+        }
       />
 
       <Card className="p-5">
@@ -210,11 +342,17 @@ export function UsageReportPage() {
           columns={columns}
           data={rows}
           loading={isLoading}
+          fetching={isFetching}
+          error={error}
           emptyMessage="No usage records found for selected filters."
           page={page}
           totalCount={totalCount}
-          pageSize={PAGE_SIZE}
+          pageSize={pageSize}
           onPageChange={setPage}
+          onPageSizeChange={(next) => {
+            setPageSize(next)
+            setPage(1)
+          }}
         />
 
         <DataTable

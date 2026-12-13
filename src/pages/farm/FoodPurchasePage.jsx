@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Save, Trash2 } from 'lucide-react'
+import { Pencil, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '../../lib/supabase'
 import {
@@ -20,7 +20,6 @@ import {
   InputField,
   SelectField,
 } from '../../components/common'
-import { AddFoodModal, AddSupplierModal } from '../../components/InlineCreateModals'
 
 export function FoodPurchasePage() {
   const queryClient = useQueryClient()
@@ -34,8 +33,7 @@ export function FoodPurchasePage() {
   const [amount, setAmount] = useState('')
   const [saving, setSaving] = useState(false)
   const [page, setPage] = useState(1)
-  const [showAddFood, setShowAddFood] = useState(false)
-  const [showAddSupplier, setShowAddSupplier] = useState(false)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
 
   // Edit & Delete state
   const [editTarget, setEditTarget] = useState(null)
@@ -54,7 +52,11 @@ export function FoodPurchasePage() {
   const { data: foods = [] } = useQuery({
     queryKey: ['foods'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('foods').select('*').order('name')
+      const { data, error } = await supabase
+        .from('foods')
+        .select('*')
+        .eq('is_active', true)
+        .order('name')
       if (error) throw error
       return data
     },
@@ -63,7 +65,11 @@ export function FoodPurchasePage() {
   const { data: suppliers = [] } = useQuery({
     queryKey: ['suppliers'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('suppliers').select('*').order('name')
+      const { data, error } = await supabase
+        .from('suppliers')
+        .select('*')
+        .eq('is_active', true)
+        .order('name')
       if (error) throw error
       return data
     },
@@ -71,11 +77,11 @@ export function FoodPurchasePage() {
 
   const selectedFood = foods.find((f) => String(f.id) === foodId)
 
-  const { data: listResult, isLoading } = useQuery({
-    queryKey: ['food_purchases', month.start, month.end, page],
+  const { data: listResult, isLoading, isFetching, error } = useQuery({
+    queryKey: ['food_purchases', month.start, month.end, page, pageSize],
     queryFn: async () => {
-      const from = (page - 1) * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
+      const from = (page - 1) * pageSize
+      const to = from + pageSize - 1
       const { data, count, error } = await supabase
         .from('food_purchases')
         .select('*, foods(name, unit), suppliers(name)', { count: 'exact' })
@@ -93,7 +99,9 @@ export function FoodPurchasePage() {
     queryClient.invalidateQueries({ queryKey: ['food_purchases'] })
     queryClient.invalidateQueries({ queryKey: ['supplier_purchases'] })
     queryClient.invalidateQueries({ queryKey: ['foods'] })
+    queryClient.invalidateQueries({ queryKey: ['foods_all'] })
     queryClient.invalidateQueries({ queryKey: ['suppliers'] })
+    queryClient.invalidateQueries({ queryKey: ['suppliers_all'] })
     queryClient.invalidateQueries({ queryKey: ['dashboard'] })
   }
 
@@ -302,17 +310,7 @@ export function FoodPurchasePage() {
     <div className="space-y-5">
       <PageHeader
         title="Food Purchase"
-        subtitle="FIFO batch stock entry • Automatically updates food stock & supplier payable"
-        action={
-          <>
-            <CommonButton variant="secondary" size="sm" icon={Plus} onClick={() => setShowAddFood(true)}>
-              New Food
-            </CommonButton>
-            <CommonButton variant="secondary" size="sm" icon={Plus} onClick={() => setShowAddSupplier(true)}>
-              New Supplier
-            </CommonButton>
-          </>
-        }
+        subtitle="FIFO batch stock entry • Manage foods & suppliers from Master Data in sidebar"
       />
 
       <Card className="p-5">
@@ -383,11 +381,17 @@ export function FoodPurchasePage() {
         columns={columns}
         data={rows}
         loading={isLoading}
+        fetching={isFetching}
+        error={error}
         emptyMessage="No food purchases recorded for this month."
         page={page}
         totalCount={totalCount}
-        pageSize={PAGE_SIZE}
+        pageSize={pageSize}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPageSize(next)
+          setPage(1)
+        }}
       />
 
       {/* Edit Purchase Modal */}
@@ -397,7 +401,7 @@ export function FoodPurchasePage() {
         title="Edit Food Purchase"
         maxWidth="max-w-lg"
       >
-        <form onSubmit={handleUpdate} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <form onSubmit={handleUpdate} className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
           <SelectField
             label="Food Item"
             required
@@ -484,9 +488,6 @@ export function FoodPurchasePage() {
           )
         }
       />
-
-      <AddFoodModal open={showAddFood} onClose={() => setShowAddFood(false)} onCreated={(id) => setFoodId(String(id))} />
-      <AddSupplierModal open={showAddSupplier} onClose={() => setShowAddSupplier(false)} onCreated={(id) => setSupplierId(String(id))} />
     </div>
   )
 }

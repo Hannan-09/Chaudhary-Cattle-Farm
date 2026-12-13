@@ -7,6 +7,7 @@ import { Layout } from "./components/Layout";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { MilkEntryPage } from "./pages/farm/MilkEntryPage";
+import { AnimalEntryPage } from "./pages/farm/AnimalEntryPage";
 import { FoodPurchasePage } from "./pages/farm/FoodPurchasePage";
 import { FoodUsagePage } from "./pages/farm/FoodUsagePage";
 import { MedicinePage } from "./pages/farm/MedicinePage";
@@ -16,6 +17,8 @@ import { RepaymentEntryPage } from "./pages/suppliers/RepaymentEntryPage";
 import { RepaymentStatementPage } from "./pages/suppliers/RepaymentStatementPage";
 import { MilkReportPage } from "./pages/reports/MilkReportPage";
 import { UsageReportPage } from "./pages/reports/UsageReportPage";
+import { FoodsPage } from "./pages/master/FoodsPage";
+import { SuppliersPage } from "./pages/master/SuppliersPage";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -35,6 +38,7 @@ function App() {
               <Route element={<Layout />}>
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/farm/milk" element={<MilkEntryPage />} />
+                <Route path="/farm/animals" element={<AnimalEntryPage />} />
                 <Route path="/farm/food-purchase" element={<FoodPurchasePage />} />
                 <Route path="/farm/food-usage" element={<FoodUsagePage />} />
                 <Route path="/farm/medicine" element={<MedicinePage />} />
@@ -47,6 +51,8 @@ function App() {
   />
                 <Route path="/reports/milk" element={<MilkReportPage />} />
                 <Route path="/reports/usage" element={<UsageReportPage />} />
+                <Route path="/master/foods" element={<FoodsPage />} />
+                <Route path="/master/suppliers" element={<SuppliersPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

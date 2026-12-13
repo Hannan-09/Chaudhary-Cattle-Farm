@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Save, Trash2 } from 'lucide-react'
+import { Pencil, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '../../lib/supabase'
 import {
@@ -18,7 +18,6 @@ import {
   InputField,
   SelectField,
 } from '../../components/common'
-import { AddSupplierModal } from '../../components/InlineCreateModals'
 
 export function MedicinePage() {
   const queryClient = useQueryClient()
@@ -31,7 +30,7 @@ export function MedicinePage() {
   const [paymentMode, setPaymentMode] = useState('PAYLATER')
   const [saving, setSaving] = useState(false)
   const [page, setPage] = useState(1)
-  const [showAddSupplier, setShowAddSupplier] = useState(false)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
 
   // Edit & Delete states
   const [editTarget, setEditTarget] = useState(null)
@@ -49,17 +48,21 @@ export function MedicinePage() {
   const { data: suppliers = [] } = useQuery({
     queryKey: ['suppliers'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('suppliers').select('*').order('name')
+      const { data, error } = await supabase
+        .from('suppliers')
+        .select('*')
+        .eq('is_active', true)
+        .order('name')
       if (error) throw error
       return data
     },
   })
 
-  const { data: listResult, isLoading } = useQuery({
-    queryKey: ['medical_records', month.start, month.end, page],
+  const { data: listResult, isLoading, isFetching, error } = useQuery({
+    queryKey: ['medical_records', month.start, month.end, page, pageSize],
     queryFn: async () => {
-      const from = (page - 1) * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
+      const from = (page - 1) * pageSize
+      const to = from + pageSize - 1
       const { data, count, error } = await supabase
         .from('medical_records')
         .select('*, suppliers(name)', { count: 'exact' })
@@ -283,16 +286,6 @@ export function MedicinePage() {
       <PageHeader
         title="Medicine Entry"
         subtitle="Veterinary & medical expenses • Supports Cash and Pay Later"
-        action={
-          <CommonButton
-            variant="secondary"
-            size="sm"
-            icon={Plus}
-            onClick={() => setShowAddSupplier(true)}
-          >
-            New Supplier
-          </CommonButton>
-        }
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -361,11 +354,17 @@ export function MedicinePage() {
         columns={columns}
         data={rows}
         loading={isLoading}
+        fetching={isFetching}
+        error={error}
         emptyMessage="No medical records found for this month."
         page={page}
         totalCount={totalCount}
-        pageSize={PAGE_SIZE}
+        pageSize={pageSize}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPageSize(next)
+          setPage(1)
+        }}
       />
 
       {/* Edit Medical Modal */}
@@ -443,11 +442,6 @@ export function MedicinePage() {
         }
       />
 
-      <AddSupplierModal
-        open={showAddSupplier}
-        onClose={() => setShowAddSupplier(false)}
-        onCreated={(id) => setSupplierId(String(id))}
-      />
     </div>
   )
 }

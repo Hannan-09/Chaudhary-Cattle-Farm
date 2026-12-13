@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import { Download, FileText } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '../../lib/supabase'
 import {
@@ -11,7 +11,8 @@ import {
   getCurrentMonthRange,
   round2,
 } from '../../lib/utils'
-import { PAGE_SIZE } from '../../lib/constants'
+import { exportBrandedPDF, pdfCurrency } from '../../lib/pdf'
+import { ANIMAL_TYPE_OPTIONS, PAGE_SIZE } from '../../lib/constants'
 import { Badge, Card, PageHeader, StatCard } from '../../components/ui'
 import {
   CommonButton,
@@ -25,9 +26,12 @@ export function MilkReportPage() {
   const [fromDate, setFromDate] = useState(month.start)
   const [toDate, setToDate] = useState(month.end)
   const [code, setCode] = useState('')
+  const [animalType, setAnimalType] = useState('')
   const [shift, setShift] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
   const [exporting, setExporting] = useState(false)
+  const [exportingPDF, setExportingPDF] = useState(false)
 
   const { data: dairyCodes = [] } = useQuery({
     queryKey: ['dairy_codes'],
@@ -42,11 +46,11 @@ export function MilkReportPage() {
     },
   })
 
-  const { data: result, isLoading } = useQuery({
-    queryKey: ['milk_report', fromDate, toDate, code, shift, page],
+  const { data: result, isLoading, isFetching, error } = useQuery({
+    queryKey: ['milk_report', fromDate, toDate, code, animalType, shift, page, pageSize],
     queryFn: async () => {
-      const from = (page - 1) * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
+      const from = (page - 1) * pageSize
+      const to = from + pageSize - 1
       let query = supabase
         .from('milk')
         .select('*', { count: 'exact' })
@@ -56,6 +60,7 @@ export function MilkReportPage() {
         .order('id', { ascending: false })
         .range(from, to)
       if (code) query = query.eq('code', code)
+      if (animalType) query = query.eq('animal_type', animalType)
       if (shift) query = query.eq('shift', shift)
       const { data, count, error } = await query
       if (error) throw error
@@ -64,7 +69,7 @@ export function MilkReportPage() {
   })
 
   const { data: allFiltered = [] } = useQuery({
-    queryKey: ['milk_report_all', fromDate, toDate, code, shift],
+    queryKey: ['milk_report_all', fromDate, toDate, code, animalType, shift],
     queryFn: async () => {
       let query = supabase
         .from('milk')
@@ -74,6 +79,7 @@ export function MilkReportPage() {
         .order('created_date', { ascending: false })
         .order('id', { ascending: false })
       if (code) query = query.eq('code', code)
+      if (animalType) query = query.eq('animal_type', animalType)
       if (shift) query = query.eq('shift', shift)
       const { data, error } = await query
       if (error) throw error
@@ -122,9 +128,10 @@ export function MilkReportPage() {
         ['Rate', stats.avgRate],
         ['Amount', stats.totalAmount],
         ['', ''],
-        ['Code', 'Shift', 'Liters', 'Fat', 'Rate', 'Amount', 'Date'],
+        ['Code', 'Animal', 'Shift', 'Liters', 'Fat', 'Rate', 'Amount', 'Date'],
         ...allFiltered.map((r) => [
           r.code,
+          r.animal_type || 'BUFFALO',
           r.shift,
           r.liters,
           r.fat,
@@ -133,10 +140,72 @@ export function MilkReportPage() {
           r.created_date,
         ]),
       ]
-      downloadCSV(`MilkReport_FROM_${fromDate}_TO_${toDate}.csv`, csvRows)
+      const fromLbl = formatDate(fromDate).replace(/\//g, '-')
+      const toLbl = formatDate(toDate).replace(/\//g, '-')
+      downloadCSV(`Chaudhary-Cattle-Farm Milk-Report FROM ${fromLbl} TO ${toLbl}.csv`, csvRows)
       toast.success(`Exported ${allFiltered.length} rows to CSV!`)
     } finally {
       setExporting(false)
+    }
+  }
+
+  const handleExportPDF = () => {
+    setExportingPDF(true)
+    try {
+      if (allFiltered.length === 0) {
+        toast.error('No records to export for the selected filters.')
+        return
+      }
+      const filterParts = [
+        `${formatDate(fromDate)} to ${formatDate(toDate)}`,
+        code ? `Code: ${code}` : 'All Codes',
+        animalType ? (animalType === 'COW' ? 'Cow' : 'Buffalo') : 'All Animals',
+        shift || 'All Shifts',
+      ]
+      const fromLbl = formatDate(fromDate).replace(/\//g, '-')
+      const toLbl = formatDate(toDate).replace(/\//g, '-')
+      exportBrandedPDF({
+        filename: `Chaudhary-Cattle-Farm Milk-Report FROM ${fromLbl} TO ${toLbl}.pdf`,
+        title: 'Milk Report',
+        subtitle: filterParts.join('  |  '),
+        summaryItems: [
+          { label: 'Total Liters', value: `${formatNumber(stats.totalLiters)} L` },
+          { label: 'Morning', value: `${formatNumber(stats.morning)} L` },
+          { label: 'Evening', value: `${formatNumber(stats.evening)} L` },
+          { label: 'Avg Fat', value: formatNumber(stats.avgFat) },
+          { label: 'Avg Rate', value: pdfCurrency(stats.avgRate) },
+          { label: 'Total Amount', value: pdfCurrency(stats.totalAmount) },
+        ],
+        tables: [
+          {
+            heading: `Milk Entries (${allFiltered.length})`,
+            columns: ['Date', 'Code', 'Animal', 'Shift', 'Liters', 'Fat', 'Rate', 'Amount'],
+            rows: allFiltered.map((r) => [
+              formatDate(r.created_date),
+              r.code,
+              (r.animal_type || 'BUFFALO') === 'COW' ? 'Cow' : 'Buffalo',
+              r.shift,
+              formatNumber(r.liters),
+              formatNumber(r.fat),
+              pdfCurrency(r.rate),
+              pdfCurrency(r.amount),
+            ]),
+            foot: [
+              'TOTAL',
+              '',
+              '',
+              '',
+              `${formatNumber(stats.totalLiters)} L`,
+              formatNumber(stats.avgFat),
+              pdfCurrency(stats.avgRate),
+              pdfCurrency(stats.totalAmount),
+            ],
+          },
+        ],
+      })
+      toast.success(`Exported ${allFiltered.length} rows to PDF!`)
+    } finally {
+      setExportingPDF(false)
     }
   }
 
@@ -148,6 +217,18 @@ export function MilkReportPage() {
       render: (r) => formatDate(r.created_date),
     },
     { key: 'code', label: 'Code', className: 'font-semibold text-slate-900' },
+    {
+      key: 'animal_type',
+      label: 'Animal',
+      render: (r) => {
+        const type = r.animal_type || 'BUFFALO'
+        return (
+          <Badge tone={type === 'COW' ? 'emerald' : 'slate'}>
+            {type === 'COW' ? 'Cow' : 'Buffalo'}
+          </Badge>
+        )
+      },
+    },
     {
       key: 'shift',
       label: 'Shift',
@@ -174,22 +255,34 @@ export function MilkReportPage() {
     <div className="space-y-5">
       <PageHeader
         title="Milk Report"
-        subtitle="Filter dairy slips and download complete CSV summary"
+        subtitle="Filter dairy slips and export complete CSV or PDF report"
         action={
-          <CommonButton
-            icon={Download}
-            onClick={handleExportCSV}
-            loading={exporting}
-            loadingText="Exporting..."
-            disabled={allFiltered.length === 0}
-          >
-            Export CSV ({allFiltered.length})
-          </CommonButton>
+          <>
+            <CommonButton
+              variant="secondary"
+              icon={Download}
+              onClick={handleExportCSV}
+              loading={exporting}
+              loadingText="Exporting..."
+              disabled={allFiltered.length === 0}
+            >
+              Export CSV ({allFiltered.length})
+            </CommonButton>
+            <CommonButton
+              icon={FileText}
+              onClick={handleExportPDF}
+              loading={exportingPDF}
+              loadingText="Generating..."
+              disabled={allFiltered.length === 0}
+            >
+              Export PDF ({allFiltered.length})
+            </CommonButton>
+          </>
         }
       />
 
       <Card className="p-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <InputField
             label="From Date"
             type="date"
@@ -222,6 +315,16 @@ export function MilkReportPage() {
             }))}
           />
           <SelectField
+            label="Animal Type"
+            placeholder="All Animals"
+            value={animalType}
+            onChange={(e) => {
+              setAnimalType(e.target.value)
+              setPage(1)
+            }}
+            options={ANIMAL_TYPE_OPTIONS}
+          />
+          <SelectField
             label="Shift"
             placeholder="All Shifts"
             value={shift}
@@ -250,11 +353,17 @@ export function MilkReportPage() {
         columns={columns}
         data={rows}
         loading={isLoading}
+        fetching={isFetching}
+        error={error}
         emptyMessage="No milk records found for selected filters."
         page={page}
         totalCount={totalCount}
-        pageSize={PAGE_SIZE}
+        pageSize={pageSize}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPageSize(next)
+          setPage(1)
+        }}
       />
     </div>
   )

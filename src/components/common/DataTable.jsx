@@ -15,6 +15,8 @@ export function DataTable({
   totalCount,
   pageSize,
   onPageChange,
+  onPageSizeChange,
+  pageSizeOptions,
   headerRight,
   footerRow,
   maxHeightClass,
@@ -164,6 +166,8 @@ export function DataTable({
           totalCount={totalCount}
           pageSize={pageSize}
           onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+          pageSizeOptions={pageSizeOptions}
         />
       )}
     </Card>

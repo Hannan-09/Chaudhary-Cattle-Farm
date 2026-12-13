@@ -16,6 +16,9 @@ import {
   Menu,
   X,
   CalendarDays,
+  PackagePlus,
+  Users,
+  PawPrint,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../contexts/AuthContext'
@@ -30,6 +33,7 @@ const navGroups = [
     title: 'Farm Management',
     items: [
       { to: '/farm/milk', label: 'Milk Entry', icon: Milk },
+      { to: '/farm/animals', label: 'Animal Entry', icon: PawPrint },
       { to: '/farm/food-usage', label: 'Food Usage', icon: Wheat },
       { to: '/farm/medicine', label: 'Medicine Entry', icon: Stethoscope },
       { to: '/farm/food-purchase', label: 'Food Purchase', icon: ShoppingCart },
@@ -46,6 +50,13 @@ const navGroups = [
         label: 'Repayment Statement',
         icon: ScrollText,
       },
+    ],
+  },
+  {
+    title: 'Master Data',
+    items: [
+      { to: '/master/foods', label: 'Add Food', icon: PackagePlus },
+      { to: '/master/suppliers', label: 'Add Supplier', icon: Users },
     ],
   },
   {

@@ -12,21 +12,26 @@ export function SupplierPurchasesPage() {
   const [toDate, setToDate] = useState(month.end)
   const [supplierId, setSupplierId] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
 
   const { data: suppliers = [] } = useQuery({
     queryKey: ['suppliers'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('suppliers').select('*').order('name')
+      const { data, error } = await supabase
+        .from('suppliers')
+        .select('*')
+        .eq('is_active', true)
+        .order('name')
       if (error) throw error
       return data
     },
   })
 
-  const { data: result, isLoading } = useQuery({
-    queryKey: ['supplier_purchases', fromDate, toDate, supplierId, page],
+  const { data: result, isLoading, isFetching, error } = useQuery({
+    queryKey: ['supplier_purchases', fromDate, toDate, supplierId, page, pageSize],
     queryFn: async () => {
-      const from = (page - 1) * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
+      const from = (page - 1) * pageSize
+      const to = from + pageSize - 1
       let query = supabase
         .from('food_purchases')
         .select('*, foods(name, unit), suppliers(name)', { count: 'exact' })
@@ -148,11 +153,17 @@ export function SupplierPurchasesPage() {
         columns={columns}
         data={rows}
         loading={isLoading}
+        fetching={isFetching}
+        error={error}
         emptyMessage="No purchase records found for selected filters."
         page={page}
         totalCount={totalCount}
-        pageSize={PAGE_SIZE}
+        pageSize={pageSize}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPageSize(next)
+          setPage(1)
+        }}
       />
     </div>
   )

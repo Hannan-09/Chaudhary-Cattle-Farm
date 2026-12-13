@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { PAGE_SIZE_OPTIONS } from '../lib/constants'
 import { cn } from '../lib/utils'
 
 export function Card({ children, className }) {
@@ -186,12 +187,19 @@ export function ConfirmDialog({
   )
 }
 
-export function Pagination({ page, totalCount, pageSize, onPageChange }) {
+export function Pagination({
+  page,
+  totalCount,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+  pageSizeOptions = PAGE_SIZE_OPTIONS,
+}) {
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
   if (totalCount === 0) return null
 
   return (
-    <div className="flex flex-col items-center justify-between gap-2 border-t border-[#e4f0f7] bg-[#f9fcfe] px-4 py-3 text-xs text-slate-500 sm:flex-row">
+    <div className="flex flex-col items-center justify-between gap-2.5 border-t border-[#e4f0f7] bg-[#f9fcfe] px-4 py-3 text-xs text-slate-500 sm:flex-row">
       <span>
         Showing{' '}
         <strong className="text-slate-800">
@@ -199,26 +207,48 @@ export function Pagination({ page, totalCount, pageSize, onPageChange }) {
         </strong>{' '}
         of <strong className="text-slate-800">{totalCount}</strong>
       </span>
-      <div className="flex items-center gap-1.5">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" /> Prev
-        </Button>
-        <span className="rounded-lg bg-white px-2.5 py-1 font-bold text-[#005f93] ring-1 ring-[#cfe3f0]">
-          {page} / {totalPages}
-        </span>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={page >= totalPages}
-          onClick={() => onPageChange(page + 1)}
-        >
-          Next <ChevronRight className="h-3.5 w-3.5" />
-        </Button>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {onPageSizeChange && (
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-slate-500">Rows:</span>
+            <div className="relative">
+              <select
+                value={pageSize}
+                onChange={(e) => onPageSizeChange(Number(e.target.value))}
+                aria-label="Rows per page"
+                className="h-8 appearance-none rounded-lg border border-[#cfe3f0] bg-white pl-2.5 pr-7 text-xs font-bold text-[#005f93] outline-none transition focus:border-[#0099DB] focus:ring-2 focus:ring-[#0099DB]/15"
+              >
+                {pageSizeOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#0077b6]" />
+            </div>
+          </div>
+        )}
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" /> Prev
+          </Button>
+          <span className="rounded-lg bg-white px-2.5 py-1 font-bold text-[#005f93] ring-1 ring-[#cfe3f0]">
+            {page} / {totalPages}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+          >
+            Next <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
       </div>
     </div>
   )

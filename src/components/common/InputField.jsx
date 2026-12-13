@@ -1,4 +1,5 @@
 import { cn } from '../../lib/utils'
+import { DateField } from './DateField'
 
 export function InputField({
   label,
@@ -6,10 +7,26 @@ export function InputField({
   hint,
   error,
   icon: Icon,
+  type,
   className,
   inputClassName,
   ...props
 }) {
+  // Always render custom DD-MM-YYYY DateField for date inputs app-wide
+  if (type === 'date') {
+    return (
+      <DateField
+        label={label}
+        required={required}
+        hint={hint}
+        error={error}
+        className={className}
+        inputClassName={inputClassName}
+        {...props}
+      />
+    )
+  }
+
   return (
     <div className={cn('flex flex-col', className)}>
       {label && (
@@ -23,6 +40,7 @@ export function InputField({
           <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0099DB]" />
         )}
         <input
+          type={type}
           className={cn(
             'h-11 w-full rounded-xl border border-[#cfe3f0] bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0099DB] focus:ring-3 focus:ring-[#0099DB]/15 disabled:bg-slate-100/80 disabled:text-slate-500',
             Icon && 'pl-10',
