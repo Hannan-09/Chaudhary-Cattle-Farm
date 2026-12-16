@@ -19,6 +19,9 @@ import {
   PackagePlus,
   Users,
   PawPrint,
+  HeartPulse,
+  Banknote,
+  Settings,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../contexts/AuthContext'
@@ -34,9 +37,11 @@ const navGroups = [
     items: [
       { to: '/farm/milk', label: 'Milk Entry', icon: Milk },
       { to: '/farm/animals', label: 'Animal Entry', icon: PawPrint },
+      { to: '/farm/animal-care', label: 'Animal Care & AI', icon: HeartPulse },
       { to: '/farm/food-usage', label: 'Food Usage', icon: Wheat },
       { to: '/farm/medicine', label: 'Medicine Entry', icon: Stethoscope },
       { to: '/farm/food-purchase', label: 'Food Purchase', icon: ShoppingCart },
+      { to: '/farm/expenses', label: 'General Expenses', icon: Banknote },
     ],
   },
   {
@@ -57,6 +62,7 @@ const navGroups = [
     items: [
       { to: '/master/foods', label: 'Add Food', icon: PackagePlus },
       { to: '/master/suppliers', label: 'Add Supplier', icon: Users },
+      { to: '/master/settings', label: 'Settings & Backup', icon: Settings },
     ],
   },
   {

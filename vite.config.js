@@ -4,12 +4,24 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          supabase: ['@supabase/supabase-js', '@tanstack/react-query'],
+          charts: ['recharts'],
+          pdf: ['jspdf', 'jspdf-autotable'],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['chaudhary_logo.png', 'chaudhary_slog.png', 'milk.png'],
+      includeAssets: ['chaudhary_logo.png', 'chaudhary_logo_new.png', 'chaudhary_slog.png', 'milk.png'],
       manifest: {
         name: 'Chaudhary Cattle Farm',
         short_name: 'Cattle Farm',

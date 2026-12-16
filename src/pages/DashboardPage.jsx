@@ -158,13 +158,15 @@ export function DashboardPage() {
   const income = Number(summary?.monthly_income ?? 0)
   const foodExpense = Number(summary?.monthly_food_expense ?? 0)
   const medicalExpense = Number(summary?.monthly_medical_expense ?? 0)
-  const totalExpenses = round2(foodExpense + medicalExpense)
+  const otherExpense = Number(summary?.monthly_other_expense ?? 0)
+  const totalExpenses = round2(foodExpense + medicalExpense + otherExpense)
   const profit = round2(income - totalExpenses)
   const totalPayable = Number(summary?.total_payable ?? 0)
   const allTimeRepayments = Number(summary?.all_time_repayments ?? 0)
+  const allTimeOtherExpense = Number(summary?.all_time_other_expense ?? 0)
   const cashBalance = round2(
     Number(summary?.all_time_milk_income ?? 0) -
-      (Number(summary?.all_time_cash_medical ?? 0) + allTimeRepayments)
+      (Number(summary?.all_time_cash_medical ?? 0) + allTimeRepayments + allTimeOtherExpense)
   )
 
   // Today's Milk Metrics
@@ -267,6 +269,7 @@ export function DashboardPage() {
     { name: 'Milk Income', amount: income, color: '#0099DB' },
     { name: 'Feed (FIFO)', amount: foodExpense, color: '#facc15' },
     { name: 'Medical', amount: medicalExpense, color: '#f43f5e' },
+    { name: 'Other Exp', amount: otherExpense, color: '#8b5cf6' },
     { name: 'Profit', amount: profit, color: profit >= 0 ? '#10b981' : '#e11d48' },
   ]
 
@@ -502,6 +505,21 @@ export function DashboardPage() {
                 <div
                   className="h-full rounded-full bg-rose-500 transition-all"
                   style={{ width: `${pct(medBreakdown.payLater, totalExpenses)}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1 flex justify-between text-xs font-semibold">
+                <span className="text-slate-600">General / Staff Expenses</span>
+                <span className="tabular-nums text-slate-900">
+                  {formatCurrency(otherExpense)} ({pct(otherExpense, totalExpenses)}%)
+                </span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-violet-500 transition-all"
+                  style={{ width: `${pct(otherExpense, totalExpenses)}%` }}
                 />
               </div>
             </div>
